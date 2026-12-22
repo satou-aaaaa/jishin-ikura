@@ -115,6 +115,16 @@ const OKSRC = /^https:\/\/www\.nta\.go\.jp\/taxes\/shiraberu\/taxanswer\/shotoku
   check("第1回（2026-11-18）の1問目が作ったときのまま（並べ替え・削除で過去の日の問題を変えない）", `${P0.kind}:${P0.v}` === PIN, `${P0.kind}:${P0.v}`);
 }
 
+{
+  // おもしろさ（2026-12-22）：旧長期の「2万円を超えると」（w_22k）は 22,000〜26,000円の3通りだけだった → 2026-12-24 以降の日は 40,000円まで広げた。過去の日は変えない
+  const h = createHash("sha1");
+  for (let i = 0; i < 47; i++) { const d = new Date(Date.parse("2026-11-07") + i * 864e5).toISOString().slice(0, 10); for (const t of [...G.dailyTags(d), ...G.hardTags(d)]) { const P = G.make(t); h.update(JSON.stringify([t, P.q, P.opts, P.ans])); } }
+  check("過去の日（2026-11-07〜12-23）の問題は、金額の幅を広げても変わらない", h.digest("hex").slice(0, 16) === "1e268cd27ca8469d");
+  const past = new Set(), fresh = new Set();
+  for (let i = 0; i < 200; i++) { past.add(G.make(`w_22k|2026-12-23:h${i}`).v); fresh.add(G.make(`w_22k|2026-12-25:h${i}`).v); }
+  check("w_22k（2万円を超えると）：2026-12-24 以降は金額が8通り以上・過去の日は3通りのまま・答えはどれも上限15,000円", fresh.size >= 8 && past.size === 3 && [...Array(60).keys()].every((i) => G.make(`w_22k|2026-12-25:h${i}`).ans === "15,000円"), `${fresh.size}通り・過去 ${past.size}通り`);
+}
+
 // ---- 2. ファイルの中身 ----
 const html = readFileSync(path.join(root, "index.html"), "utf8"), gen = readFileSync(path.join(root, "data.js"), "utf8"), readme = readFileSync(path.join(root, "README.md"), "utf8");
 // ひな形の写し（<!-- 名前:begin〜end -->）はゲームの言葉ではないので外し、Core.kofi・Core.KOFI は写す前の形にもどして見る（shared-workflows の sync-template が足した）

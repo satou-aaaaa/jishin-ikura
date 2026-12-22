@@ -105,9 +105,13 @@
   // part:pickN:end
 
   const label = (t) => (t === 0 ? "0円（控除なし）" : yen(t));
-  function maker(sent, spec, one) {
-    return (R) => {
-      const v = {};
+  // 2026-12-24 以降の日の問題（と、日付の無い練習・とことん）だけ、金額の幅を広げる種類（過去の日は変えない）。旧長期の「2万円を超えると」は 22,000〜26,000円の3通りだけだったので、40,000円まで広げた（2万円を超えれば控除は上限の15,000円で、答えは同じ）
+  const FRESH_FROM = "2026-12-24";
+  const isFresh = (tag) => { const m = /\|(\d{4}-\d\d-\d\d):/.exec(String(tag || "")); return !m || m[1] >= FRESH_FROM; };
+  const WIDE = { w_22k: { K: [22000, 40000, 2000] } };
+  function maker(sent, spec0, one, wide) {
+    return (R, _lv, tag) => {
+      const spec = wide && isFresh(tag) ? { ...spec0, ...wide } : spec0, v = {};
       for (const f of ["J", "G", "K", "X", "M"]) v[f] = spec[f] ? pickAmt(R, spec[f][0], spec[f][1], spec[f][2]) : 0;
       if (v.M) v.J = v.M * 12;
       if (/＄Jずつ/.test(sent)) v.K = v.J; // 1つの契約で同じ額ずつ
@@ -131,7 +135,7 @@
   }
   // 金額の組が6通りより少ない種類は lo=hi にする（QA の「6通り以上」から外す）
   const cnt = (spec) => Object.values(spec).reduce((n, sp) => n * (Math.floor((sp[1] - sp[0]) / sp[2]) + 1), 1);
-  const KINDS = D.map(([id, lv, grp, sent, spec, one, look]) => ({ id, lv, grp, col: "a", sent, lo: 0, hi: cnt(spec) < 6 ? 0 : 1, look, src: ["a"], name: GROUPS[grp].name + "：" + sent.replace(/＄./g, "○円").slice(0, 22) + "…", key: KEY[grp], why: GRP_WHY[grp], make: maker(sent, spec, one) }));
+  const KINDS = D.map(([id, lv, grp, sent, spec, one, look]) => ({ id, lv, grp, col: "a", sent, lo: 0, hi: cnt(spec) < 6 ? 0 : 1, look, src: ["a"], name: GROUPS[grp].name + "：" + sent.replace(/＄./g, "○円").slice(0, 22) + "…", key: KEY[grp], why: GRP_WHY[grp], make: maker(sent, spec, one, WIDE[id]) }));
   const BY = Object.fromEntries(KINDS.map((k) => [k.id, k]));
   const kindsOf = (lv) => KINDS.filter((k) => k.lv === lv).map((k) => k.id);
   const GRP_OF = Object.fromEntries(KINDS.map((k) => [k.id, k.grp]));
@@ -147,7 +151,7 @@
   function make(tag) {
     const [kind] = String(tag).split("|"), k = BY[kind];
     if (!k) return null;
-    const p = k.make(rng(seedOf(tag)), k.lv);
+    const p = k.make(rng(seedOf(tag)), k.lv, tag);
     return { tag, kind, lv: k.lv, name: k.name, look: k.look, key: k.key, why: k.why, grp: k.grp, gwhy: GRP_WHY[k.grp], media: MEDIA[k.col], src: k.src.map((s) => SRC[s]), ...p };
   }
   const keyOf = (P) => `${P.kind}:${P.q}:${P.opts.slice().sort().join("/")}`;
